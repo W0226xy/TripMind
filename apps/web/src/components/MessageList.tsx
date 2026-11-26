@@ -4,6 +4,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Message } from '../types'
 
+const toolNames: Record<string,string>={places:'地点查询',nearby:'周边查询',detail:'地点确认',route:'路线查询',weather:'天气查询',search:'公开信息',query:'查询'}
+const statusNames: Record<string,string>={success:'查询成功',ambiguous:'请选择地点',empty:'暂无结果',invalid:'需要确认',unavailable:'服务暂不可用',timeout:'查询超时',connection_failed:'连接失败',not_configured:'服务未配置',invalid_output:'数据格式异常',authentication_failed:'认证失败',tool_missing:'工具不可用',rate_limited:'请求受限'}
 const suggestions = ['想去苏州玩两天，两个人，预算 2000 元。', '带父母去杭州，想轻松一点。', '帮我整理一下周末南京旅行的需求。']
 
 interface Props { messages: Message[]; loading: boolean; sending: boolean; onSuggestion: (text: string) => void }
@@ -37,9 +39,10 @@ export function MessageList({ messages, loading, sending, onSuggestion }: Props)
           <div key={`${message.request_id}-${index}`} className="mb-7 flex justify-end"><div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-pine-100 px-4 py-3 leading-7 text-ink sm:max-w-[75%]">{message.content}</div></div> :
           <article key={`${message.request_id}-${index}`} className="group mb-8 max-w-full text-ink">
             <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>{message.content}</ReactMarkdown></div>
+            {message.tool_results?.map((result,i)=><div key={i} className="mt-3 rounded-lg border border-slate-200 p-3 text-xs text-slate-600"><div>{result.demo?'演示数据 · ':''}{toolNames[result.tool]||'查询'} · {statusNames[result.status]||'暂不可用'} · {/^(https?:)\/\//.test(result.source_url)?<a href={result.source_url} target="_blank" rel="noopener noreferrer" className="underline">{result.source}</a>:result.source}</div><div className="mt-1">查询时间：{new Date(result.queried_at).toLocaleString()} · {result.cached?'缓存命中':'本次查询'}</div>{result.status==='ambiguous'&&<div className="mt-2 flex flex-wrap gap-2">{result.data.map((p,j)=><button key={j} className="rounded border px-2 py-1" onClick={()=>onSuggestion(String(p.name||p.id))}>选择 {String(p.name||p.id)}</button>)}</div>}</div>)}
             <button onClick={() => copy(message)} className="mt-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 opacity-100 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine-500 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100" aria-label="复制助手回复">{copied === message.request_id ? <><Check size={14} />已复制</> : <><Copy size={14} />复制</>}</button>
           </article>)}
-        {sending && <div className="mb-8 flex items-center gap-2 text-sm text-slate-500" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-pine-500 motion-reduce:animate-none" />行知正在整理需求…</div>}
+        {sending && <div className="mb-8 flex items-center gap-2 text-sm text-slate-500" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-pine-500 motion-reduce:animate-none" />行知正在理解问题并查询必要信息…</div>}
       </div>}
   </div>
 }

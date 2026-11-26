@@ -95,6 +95,7 @@ export default function App() {
       const response=await api.sendMessage(activeId,text,requestId,session.requirements_version)
       if(activeSessionId.current!==activeId)return
       setMessages(current=>[...current.filter(item=>!(item.request_id===requestId&&item.role==='assistant')), {role:'assistant',content:response.assistant_message,request_id:requestId,created_at:new Date().toISOString()}])
+      setMessages(current=>current.map(m=>m.request_id===requestId&&m.role==='assistant'?{...m,tool_results:response.tool_results}:m))
       setSession(response);setPending(null);setDraft('');await refreshSessions()
     }catch(e){
       if(activeSessionId.current!==activeId)return

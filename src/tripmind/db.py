@@ -11,6 +11,8 @@ class SessionRecord(Base):
     """A durable planning conversation; distinct from a future itinerary."""
     __tablename__ = "sessions"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    tool_context_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     requirements_json: Mapped[str] = mapped_column(Text, default=lambda: TravelRequirements().model_dump_json())
@@ -58,6 +60,8 @@ class Database:
         if self.engine.url.get_backend_name()=="sqlite":
             existing={column["name"] for column in inspect(self.engine).get_columns("sessions")}
             additions={
+                "revision":"INTEGER NOT NULL DEFAULT 0",
+                "tool_context_json":"TEXT NOT NULL DEFAULT '{}'",
                 "reference_plan_json":"TEXT",
                 "last_strategy":"VARCHAR(32) NOT NULL DEFAULT 'general'",
                 "answerable":"BOOLEAN NOT NULL DEFAULT 1",

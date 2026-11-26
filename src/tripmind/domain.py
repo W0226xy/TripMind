@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import uuid4
 from pydantic import BaseModel, Field, model_validator
+from .tools import ToolQuery
 
 class RequirementStatus(StrEnum):
     COLLECTING = "collecting"
@@ -120,6 +121,7 @@ class IncrementOperation(BaseModel):
     amount: int = Field(ge=-50, le=50)
 ChangeOperation = Annotated[SetOperation | ClearOperation | ListOperation | IncrementOperation, Field(discriminator="op")]
 class ExtractionResult(BaseModel):
+    tool_queries: list[ToolQuery] = Field(default_factory=list, max_length=3)
     intent: Literal["submit", "modify", "confirm", "general", "unsupported"] = "submit"
     operations: list[ChangeOperation] = Field(default_factory=list)
     pending_confirmations: list[PendingConfirmation] = Field(default_factory=list)

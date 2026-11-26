@@ -5,7 +5,7 @@ from tripmind.main import create_app
 
 @pytest.fixture
 def client(tmp_path):
-    app=create_app(Settings(database_url=f"sqlite:///{tmp_path/'test.db'}",llm_mode="mock"))
+    app=create_app(Settings(_env_file=None,database_url=f"sqlite:///{tmp_path/'test.db'}",llm_mode="mock",tools_mode="mock"))
     with TestClient(app) as client: yield client
 
 @pytest.fixture

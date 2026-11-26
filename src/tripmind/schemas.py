@@ -25,6 +25,7 @@ class SubmitMessage(BaseModel):
         return value
 
 class MessageView(BaseModel):
+    tool_results: list[dict] = Field(default_factory=list)
     role: str
     content: str
     request_id: str
@@ -52,3 +53,4 @@ class SessionListItem(BaseModel):
 
 class MessageResponse(SessionView):
     assistant_message: str
+    tool_results: list[dict] = Field(default_factory=list)

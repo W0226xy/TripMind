@@ -60,6 +60,7 @@ export interface SessionListItem {
   updated_at: string
   requirements_version: number
 }
-export interface Message { role: 'user' | 'assistant'; content: string; request_id: string; created_at: string }
-export interface MessageResponse extends SessionState { assistant_message: string }
+export interface ToolResult { tool: string; status: string; queried_at: string; cached: boolean; demo: boolean; source: string; source_url: string; data: Record<string, unknown>[]; notes: string[] }
+export interface Message { role: 'user' | 'assistant'; content: string; request_id: string; created_at: string; tool_results?: ToolResult[] }
+export interface MessageResponse extends SessionState { assistant_message: string; tool_results?: ToolResult[] }
 export interface PendingSend { text: string; requestId: string }

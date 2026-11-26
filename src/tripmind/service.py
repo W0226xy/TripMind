@@ -2,7 +2,7 @@ import asyncio, json, logging, time
 from collections import defaultdict
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from .db import Database, Message, RequirementVersion, SessionRecord, load_reference_plan, load_requirements, ordered_messages
 from .domain import Clarification, PendingConfirmation, ReferencePlan, ResponseStrategy, TravelRequirements
@@ -44,7 +44,7 @@ class SessionService:
     def messages(self,session_id):
         with self.database.session() as db:
             if not db.get(SessionRecord,session_id): raise NotFoundError()
-            return [MessageView(role=m.role,content=m.content,request_id=m.request_id,created_at=m.created_at) for m in ordered_messages(db,session_id)]
+            return [MessageView(role=m.role,content=m.content,request_id=m.request_id,created_at=m.created_at,tool_results=json.loads(m.response_json or '{}').get('tool_results',[])) for m in ordered_messages(db,session_id)]
     async def submit(self,session_id,message,request_id,expected_version=None):
         started=time.perf_counter()
         async with self._locks[session_id]:
@@ -55,11 +55,13 @@ class SessionService:
                 if prior: return MessageResponse.model_validate_json(prior.response_json)
                 if expected_version is not None and expected_version != row.requirements_version: raise ConflictError(f"版本冲突：当前版本为 {row.requirements_version}")
                 current=load_requirements(row)
+                revision=row.revision
+                tool_context=json.loads(row.tool_context_json or '{}')
                 current_plan=load_reference_plan(row)
                 existing_pending=[PendingConfirmation.model_validate(x) for x in json.loads(row.pending_json)]
                 history=[{"role":item.role,"content":item.content} for item in ordered_messages(db,session_id)[-8:]]
             try:
-                state=await self.graph.ainvoke({"session_id":session_id,"user_message":message,"requirements":current,"reference_plan":current_plan,"recent_messages":history,"pending_confirmations":existing_pending})
+                state=await self.graph.ainvoke({"session_id":session_id,"request_id":request_id,"tool_context":tool_context,"user_message":message,"requirements":current,"reference_plan":current_plan,"recent_messages":history,"pending_confirmations":existing_pending})
             except ModelError as exc:
                 logger.error("message_failed request_id=%s session_id=%s stage=model error_type=%s elapsed_ms=%d",request_id,session_id,type(exc).__name__,int((time.perf_counter()-started)*1000))
                 raise
@@ -71,6 +73,12 @@ class SessionService:
             response=MessageResponse(session_id=session_id,assistant_message=state["reply"],requirements=state["merged"],missing_fields=state["missing_fields"],pending_confirmations=state.get("pending_confirmations",[]),status=state["merged"].status,requirements_version=0,response_strategy=state["strategy"],answerable=state["answerable"],required_clarifications=state.get("required_clarifications",[]),optional_fields=state.get("optional_fields",[]),reference_plan=next_plan)
             try:
                 with self.database.session() as db:
+                    updated=db.execute(update(SessionRecord).where(SessionRecord.id==session_id,SessionRecord.revision==revision).values(revision=revision+1))
+                    if updated.rowcount!=1:
+                        db.rollback()
+                        prior=db.scalar(select(Message).where(Message.session_id==session_id,Message.request_id==request_id,Message.role=='assistant'))
+                        if prior: return MessageResponse.model_validate_json(prior.response_json)
+                        raise ConflictError('会话已被另一个请求更新，请刷新后重试。')
                     row=db.get(SessionRecord,session_id)
                     if not row: raise NotFoundError()
                     changed=state["merged"].model_dump(mode="json") != current.model_dump(mode="json")
@@ -85,6 +93,8 @@ class SessionService:
                     row.required_clarifications_json=json.dumps([item.model_dump(mode="json") for item in state.get("required_clarifications",[])],ensure_ascii=False)
                     row.optional_fields_json=json.dumps(state.get("optional_fields",[]),ensure_ascii=False)
                     row.updated_at=datetime.now(timezone.utc)
+                    row.tool_context_json=json.dumps(state.get('tool_context',tool_context),ensure_ascii=False)
+                    response.tool_results=[r.model_dump(mode='json') for r in state.get('tool_results',[])]
                     response.requirements_version=row.requirements_version
                     db.add(Message(session_id=session_id,request_id=request_id,role="user",content=message))
                     db.add(Message(session_id=session_id,request_id=request_id,role="assistant",content=response.assistant_message,response_json=response.model_dump_json()))

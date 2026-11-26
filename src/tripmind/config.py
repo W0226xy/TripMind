@@ -16,6 +16,34 @@ class Settings(BaseSettings):
     user_timezone: str = "Asia/Shanghai"
     max_message_length: int = 4000
     log_level: str = "INFO"
+    tools_mode: str = "real"
+    amap_api_key: str | None = None
+    tavily_api_key: str | None = None
+    amap_mcp_enabled: bool = True
+    tavily_mcp_enabled: bool = True
+    amap_mcp_url: str = 'https://mcp.amap.com/mcp'
+    tavily_mcp_url: str = 'https://mcp.tavily.com/mcp/'
+    amap_mcp_transport: str = 'streamable_http'
+    tavily_mcp_transport: str = 'streamable_http'
+
+    @field_validator('amap_mcp_transport','tavily_mcp_transport')
+    @classmethod
+    def valid_transport(cls,value):
+        if value not in {'streamable_http','sse'}: raise ValueError('unsupported MCP transport')
+        return value
+    tool_timeout_seconds: float = 8
+    tool_round_timeout_seconds: float = 45
+    tool_cache_capacity: int = 128
+    place_ttl_seconds: float = 3600
+    route_ttl_seconds: float = 120
+    weather_ttl_seconds: float = 300
+    search_ttl_seconds: float = 600
+
+    @field_validator("tools_mode")
+    @classmethod
+    def valid_tools_mode(cls, value):
+        if value not in {"real", "mock"}: raise ValueError("tools_mode must be real or mock")
+        return value
 
     @field_validator("llm_mode")
     @classmethod

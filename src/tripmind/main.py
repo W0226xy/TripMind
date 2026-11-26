@@ -8,6 +8,8 @@ from .config import Settings, get_settings
 from .db import Database
 from .graph import build_graph
 from .llm import ModelError, create_extractor
+from .tools import ToolService
+from .mcp_client import SecretFilter
 from .schemas import MessageResponse, MessageView, SessionListItem, SessionView, SubmitMessage
 from .service import ConflictError, NotFoundError, PersistenceError, SessionService
 
@@ -15,9 +17,14 @@ SESSION_RE=re.compile(r"^[a-f0-9]{32}$")
 def create_app(settings: Settings | None=None) -> FastAPI:
     settings=settings or get_settings()
     logging.basicConfig(level=settings.log_level,format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # Provider GET URLs contain API credentials; never log the HTTP client URL.
+    logging.getLogger('httpx').setLevel(logging.WARNING)
+    logging.getLogger('httpcore').setLevel(logging.WARNING)
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(SecretFilter(settings))
     database=Database(settings.database_url)
     extractor=create_extractor(settings)
-    graph=build_graph(extractor,settings.user_timezone)
+    graph=build_graph(extractor,settings.user_timezone,ToolService(settings))
     service=SessionService(database,graph)
     @asynccontextmanager
     async def lifespan(app): database.create_all(); yield
