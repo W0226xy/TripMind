@@ -1,0 +1,1 @@
+"""TripMind application package."""

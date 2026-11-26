@@ -1,0 +1,16 @@
+.venv/
+.env
+*.db
+*.db-*
+*.sqlite*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.idea/
+htmlcov/
+.coverage
+apps/web/node_modules/
+apps/web/dist/
+apps/web/*.tsbuildinfo
+.pnpm-store/
